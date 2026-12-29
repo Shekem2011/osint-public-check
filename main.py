@@ -1,3 +1,5 @@
+import sys
+sys.path.append('.')
 import json
 from banner import BANNER
 from checks.public_profile import check_url
