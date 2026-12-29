@@ -1,6 +1,6 @@
 import json
 import urllib.request
-from urllib.error HTTPError, URLError
+from urllib.error import HTTPError, URLError
 
 def get_tiktok_user_info(username: str) -> dict:
     safe_headers = {
