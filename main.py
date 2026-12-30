@@ -7,7 +7,7 @@ sys.path.append(current_dir)
 import json
 from banner import show_banner
 from checks.public_profile import check_url
-from checks.tiktok_OSINT import get_tiktok
+from checks.tiktok_OSINT import get_tiktok_info
 
 
 def main() -> None:
