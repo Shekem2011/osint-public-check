@@ -1,10 +1,10 @@
 import sys
 import os
+import json
 
 current_dir = os.path.dirname(os.path.abspath(__file__))
 sys.path.append(current_dir)
 
-import json
 from banner import show_banner
 from checks.public_profile import check_url
 from checks.tiktok_OSINT import get_tiktok_info
@@ -25,12 +25,12 @@ def main() -> None:
 
     elif choice == '2':
         username = input("Enter TikTok username: ").strip()
-        result = get_tiktok(username)
+        result = get_tiktok_info(username)
         print(json.dumps(result, indent=4))
 
     else:
-        print("Invalid choice. Exiting.")
+        print("Invalid choice")
 
 
-if __name__ == "__main__":
-    main()
+if __name__ == '__main__':
+        main()
