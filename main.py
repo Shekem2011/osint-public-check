@@ -28,9 +28,10 @@ def main() -> None:
         get_tiktok_info(username)
     elif choice == "3":
         print("\n" + "=" * 35)
-        print("Name: Ghost Hat X")
+        print("Owner: Ghost Hat X")
         print("Team: BHODT Team")
         print("TikTok: ghost.hat_x")
+        print("Thanks for using this tool, Byeee ...")
         print("=" * 35)
         sys.exit()
     else:
