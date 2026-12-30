@@ -1,3 +1,4 @@
+import json
 import os
 import sys
 
@@ -21,17 +22,15 @@ def main() -> None:
     if choice == "1":
         url = input("Enter target URL: ").strip()
         result = check_url(url)
-        import json
-
         print(json.dumps(result, indent=4))
     elif choice == "2":
         username = input("Enter TikTok username: ").strip()
-        result = get_tiktok_info(username)
+        get_tiktok_info(username)
     elif choice == "3":
         print("\n" + "=" * 35)
         print("Name: Ghost Hat X")
-        print("Team: Ghost Hat X")
-        print("Status: Offline / Exiting")
+        print("Team: BHODT Team")
+        print("TikTok: ghost.hat_x")
         print("=" * 35)
         sys.exit()
     else:
