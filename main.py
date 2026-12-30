@@ -1,6 +1,5 @@
-import sys
 import os
-import json
+import sys
 
 current_dir = os.path.dirname(os.path.abspath(__file__))
 sys.path.append(current_dir)
@@ -15,22 +14,29 @@ def main() -> None:
     print("Select an option:")
     print("1. Web OSINT (Check URL reachability)")
     print("2. TikTok OSINT (Get user info)")
+    print("3. Exit")
 
-    choice = input("Enter choice (1 or 2): ").strip()
+    choice = input("Enter choice (1, 2, or 3): ").strip()
 
-    if choice == '1':
+    if choice == "1":
         url = input("Enter target URL: ").strip()
         result = check_url(url)
-        print(json.dumps(result, indent=4))
+        import json
 
-    elif choice == '2':
+        print(json.dumps(result, indent=4))
+    elif choice == "2":
         username = input("Enter TikTok username: ").strip()
         result = get_tiktok_info(username)
-        print(json.dumps(result, indent=4))
-
+    elif choice == "3":
+        print("\n" + "=" * 35)
+        print("Name: Ghost Hat X")
+        print("Team: Ghost Hat X")
+        print("Status: Offline / Exiting")
+        print("=" * 35)
+        sys.exit()
     else:
-        print("Invalid choice")
+        print("Invalid choice!")
 
 
-if __name__ == '__main__':
-        main()
+if __name__ == "__main__":
+    main()
