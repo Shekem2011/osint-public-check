@@ -3,7 +3,8 @@ import os
 import sys
 
 current_dir = os.path.dirname(os.path.abspath(__file__))
-sys.path.append(current_dir)
+if current_dir not in sys.path:
+    sys.path.append(current_dir)
 
 from banner import show_banner
 from checks.public_profile import check_url
@@ -22,10 +23,12 @@ def main() -> None:
     if choice == "1":
         url = input("Enter target URL: ").strip()
         result = check_url(url)
-        print(json.dumps(result, indent=4))
+        print(json.dumps(result, indent=4, ensure_ascii=False))
     elif choice == "2":
         username = input("Enter TikTok username: ").strip()
-        get_tiktok_info(username)
+        result = get_tiktok_info(username)
+        if isinstance(result, dict) and "error" in result:
+            print(json.dumps(result, indent=4, ensure_ascii=False))
     elif choice == "3":
         print("\n" + "=" * 35)
         print("Owner: Ghost Hat X")
@@ -33,7 +36,7 @@ def main() -> None:
         print("TikTok: ghost.hat_x")
         print("Thanks for using this tool, Byeee ...")
         print("=" * 35)
-        sys.exit()
+        sys.exit(0)
     else:
         print("Invalid choice!")
 
