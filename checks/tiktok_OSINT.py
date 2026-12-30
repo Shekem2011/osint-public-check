@@ -1,15 +1,210 @@
-import sys
-import os
-
-current_dir = os.path.dirname(os.path.abspath(__file__))
-sys.path.append(current_dir)
-
-import json
+import argparse
+import re
+import urllib.parse
+import requests
+from bs4 import BeautifulSoup
 
 
-def get_tiktok(username: str) -> dict:
-    # මෙතනට ඔබේ TikTok OSINT කෝඩ් එක දාන්න
-    return {
-        "username": username,
-        "status": "checked",
+def get_user_info(identifier, by_id=False, download_pic=False, timeout=15):
+    identifier = identifier.strip()
+    if not by_id and identifier.startswith("@"):
+        identifier = identifier[1:]
+
+    url = f"https://www.tiktok.com/@{identifier}"
+
+    headers = {
+        "User-Agent": (
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) "
+            "Chrome/124.0.0.0 Safari/537.36"
+        ),
+        "Accept-Language": "en-US,en;q=0.9",
     }
+
+    try:
+        response = requests.get(url, headers=headers, timeout=timeout)
+    except requests.RequestException as exc:
+        print(f"Error: Network request failed: {exc}")
+        return None
+
+    if response.status_code != 200:
+        print(f"Error: Unable to fetch profile. Status code: {response.status_code}")
+        return None
+
+    html_content = response.text
+
+    try:
+        BeautifulSoup(html_content, "lxml")
+    except Exception:
+        BeautifulSoup(html_content, "html.parser")
+
+    patterns = {
+        "user_id": r'"webapp.user-detail":{"userInfo":{"user":{"id":"(\d+)"',
+        "unique_id": r'"uniqueId":"(.*?)"',
+        "nickname": r'"nickname":"(.*?)"',
+        "followers": r'"followerCount":(\d+)',
+        "following": r'"followingCount":(\d+)',
+        "likes": r'"heartCount":(\d+)',
+        "videos": r'"videoCount":(\d+)',
+        "signature": r'"signature":"(.*?)"',
+        "verified": r'"verified":(true|false)',
+        "secUid": r'"secUid":"(.*?)"',
+        "commentSetting": r'"commentSetting":(\d+)',
+        "privateAccount": r'"privateAccount":(true|false)',
+        "region": r'"ttSeller":false,"region":"([^"]*)"',
+        "heart": r'"heart":(\d+)',
+        "diggCount": r'"diggCount":(\d+)',
+        "friendCount": r'"friendCount":(\d+)',
+        "profile_pic": r'"avatarLarger":"(.*?)"',
+    }
+
+    info = {}
+    for key, pattern in patterns.items():
+        match = re.search(pattern, html_content)
+        info[key] = match.group(1) if match else f"No {key} found"
+
+    if info.get("profile_pic", "").startswith("http"):
+        info["profile_pic"] = info["profile_pic"].replace("\\u002F", "/")
+
+    social_links = []
+    bio = info.get("signature", "")
+
+    def add_link(entry, dedupe_key=None):
+        check = dedupe_key or entry
+        if not any(check in existing for existing in social_links):
+            social_links.append(entry)
+
+    # METHOD 1: Extract links with target parameter
+    link_urls = re.findall(
+        r'href="(https://www\.tiktok\.com/link/v2\?[^"]*?scene=bio_url[^"]*?target=([^"&]+))"',
+        html_content,
+    )
+    for full_url, target in link_urls:
+        target_decoded = urllib.parse.unquote(target)
+        text_pattern = rf'href="{re.escape(full_url)}"[^>]*>.*?<span[^>]*SpanLink[^>]*>([^<]+)</span>'
+        text_match = re.search(text_pattern, html_content, re.DOTALL)
+        link_text = text_match.group(1) if text_match else target_decoded
+        add_link(f"Link: {link_text} - {target_decoded}", target_decoded)
+
+    # METHOD 2: SpanLink URLs
+    for span_text in re.findall(r'<span[^>]*class="[^"]*SpanLink[^"]*">([^<]+)</span>', html_content):
+        if "." in span_text and " " not in span_text:
+            add_link(f"Link: {span_text} - {span_text}", span_text)
+
+    # METHOD 3: target parameters
+    for target in re.findall(r'scene=bio_url[^"]*?target=([^"&]+)', html_content):
+        target_decoded = urllib.parse.unquote(target)
+        text_pattern = rf'target={re.escape(target)}[^>]*>.*?<span[^>]*>([^<]+)</span>'
+        text_match = re.search(text_pattern, html_content, re.DOTALL)
+        link_text = text_match.group(1) if text_match else target_decoded
+        add_link(f"Link: {link_text} - {target_decoded}", target_decoded)
+
+    # METHOD 4: JSON bioLink / shareUrl / DivShareLinks / ABioLink
+    for link, _risk in re.findall(r'"bioLink":{"link":"([^"]+)","risk":(\d+)}', html_content):
+        clean_link = link.replace("\\u002F", "/")
+        add_link(f"BioLink: {clean_link}", clean_link)
+
+    for shared_url in re.findall(r'"shareUrl":"([^"]+)"', html_content):
+        clean_url = shared_url.replace("\\u002F", "/")
+        add_link(f"ShareURL: {clean_url}", clean_url)
+
+    share_div_pattern = re.compile(r'<div[^>]*class="[^"]*DivShareLinks[^"]*"[^>]*>(.*?)</div>', re.DOTALL)
+    for div_match in share_div_pattern.finditer(html_content):
+        div_links = re.finditer(
+            r'<a[^>]*href="[^"]*scene=bio_url[^"]*target=([^"&]+)"[^>]*>.*?<span[^>]*class="[^"]*SpanLink[^"]*">([^<]+)</span>',
+            div_match.group(1),
+            re.DOTALL,
+        )
+        for link_match in div_links:
+            target = urllib.parse.unquote(link_match.group(1))
+            link_text = link_match.group(2)
+            add_link(f"Link: {link_text} - {target}", target)
+
+    for span_text in re.findall(
+        r'class="[^"]*ABioLink[^"]*"[^>]*>.*?<span[^>]*class="[^"]*SpanLink[^"]*">([^<]+)</span>',
+        html_content,
+        re.DOTALL,
+    ):
+        add_link(f"Link: {span_text} - {span_text}", span_text)
+
+    # METHOD 5: Social handles & email in bio
+    social_patterns = {
+        "instagram": (r"[iI][gG]:\s*@?([a-zA-Z0-9._]+)", "Instagram: @{u}"),
+        "snapchat": (r"([sS][cC]|[sS]napchat):\s*@?([a-zA-Z0-9._]+)", "Snapchat: {u}"),
+        "twitter": (r"([tT]witter|[xX]):\s*@?([a-zA-Z0-9._]+)", "Twitter/X: @{u}"),
+        "facebook": (r"[fF][bB]:\s*@?([a-zA-Z0-9._]+)", "Facebook: {u}"),
+        "youtube": (r"([yY][tT]|[yY]outube):\s*@?([a-zA-Z0-9._]+)", "YouTube: {u}"),
+        "telegram": (r"[tT]elegram:\s*@?([a-zA-Z0-9._]+)", "Telegram: @{u}"),
+    }
+
+    for _platform, (pattern, template) in social_patterns.items():
+        match = re.search(pattern, bio)
+        if match:
+            username = match.group(2) if len(match.groups()) > 1 else match.group(1)
+            formatted = template.format(u=username)
+            add_link(formatted, formatted)
+
+    email_match = re.search(r"[\w.+-]+@[\w-]+\.[\w.-]+", bio)
+    if email_match:
+        email = email_match.group(0)
+        add_link(f"Email: {email}", email)
+
+    info["social_links"] = social_links
+    info["profile_url"] = url
+
+    print("\n=== User Information ===")
+    for label, key in [
+        ("User ID", "user_id"),
+        ("Username", "unique_id"),
+        ("Nickname", "nickname"),
+        ("Verified", "verified"),
+        ("Private Account", "privateAccount"),
+        ("Region", "region"),
+        ("Followers", "followers"),
+        ("Following", "following"),
+        ("Likes", "likes"),
+        ("Videos", "videos"),
+        ("Friends", "friendCount"),
+        ("Heart", "heart"),
+        ("Digg Count", "diggCount"),
+        ("SecUid", "secUid"),
+    ]:
+        print(f"{label}: {info[key]}")
+
+    print("\n=== Biography ===")
+    print(info["signature"].replace("\\n", "\n"))
+
+    if social_links:
+        print("\n=== Social Links ===")
+        for link in social_links:
+            print(link)
+    else:
+        print("\nNo social links found.")
+
+    print(f"\nTikTok Profile: {url}")
+
+    if download_pic and info["profile_pic"].startswith("http"):
+        try:
+            pic_resp = requests.get(info["profile_pic"], timeout=timeout)
+            if pic_resp.status_code == 200:
+                safe_name = re.sub(r"[^\w.-]", "_", str(info["unique_id"]))
+                filename = f"{safe_name}_profile_pic.jpg"
+                with open(filename, "wb") as f:
+                    f.write(pic_resp.content)
+                print(f"\nProfile picture downloaded as {filename}")
+            else:
+                print("\nError downloading profile picture")
+        except requests.RequestException as exc:
+            print(f"\nError downloading profile picture: {exc}")
+
+    return info
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Enhanced TikTok User Information Scraper")
+    parser.add_argument("identifier", type=str, help="TikTok username or user ID")
+    parser.add_argument("--by_id", action="store_true", help="Treat identifier as user ID")
+    parser.add_argument("--download-pic", action="store_true", help="Download profile picture")
+    args = parser.parse_args()
+
+    get_user_info(args.identifier, args.by_id, download_pic=args.download_pic)
