@@ -7,7 +7,7 @@ sys.path.append(current_dir)
 import json
 from banner import BANNER
 from checks.public_profile import check_url
-from checks.tiktok_profile import get_tiktok
+from checks.tiktok_OSINT import get_tiktok
 
 
 def main() -> None:
@@ -21,13 +21,12 @@ def main() -> None:
     if choice == '1':
         url = input("Enter target URL: ").strip()
         result = check_url(url)
-        print(json.dumps(result, indent=4)
+        print(json.dumps(result, indent=4))
 
     elif choice == '2':
-
         username = input("Enter TikTok username: ").strip()
         result = get_tiktok(username)
-        print(json.dumps(result, indent=4)
+        print(json.dumps(result, indent=4))
 
     else:
         print("Invalid choice. Exiting.")
