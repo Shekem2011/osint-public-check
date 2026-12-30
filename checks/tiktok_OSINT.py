@@ -5,7 +5,7 @@ import requests
 from bs4 import BeautifulSoup
 
 
-def get_user_info(identifier, by_id=False, download_pic=False, timeout=15):
+def get_tiktok_info(identifier, by_id=False, download_pic=False, timeout=15):
     identifier = identifier.strip()
     if not by_id and identifier.startswith("@"):
         identifier = identifier[1:]
