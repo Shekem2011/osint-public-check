@@ -9,7 +9,7 @@ if current_dir not in sys.path:
 from banner import show_banner
 from checks.ip_scanner import get_ip_info
 from checks.tiktok_OSINT import get_tiktok_info
-
+from checks.web_osint import check_url
 
 def print_outro() -> None:
     print("\n" + "=" * 45)
