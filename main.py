@@ -7,7 +7,7 @@ if current_dir not in sys.path:
     sys.path.append(current_dir)
 
 from banner import show_banner
-from checks.checks.ip_scanner import get_ip_info
+from checks.ip_scanner import get_ip_info
 from checks.tiktok_OSINT import get_tiktok_info
 
 
